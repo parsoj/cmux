@@ -559,6 +559,19 @@ def test_live_socket_injects_supported_hooks_without_unlocking_bypass(failures: 
         f"PreToolUse hook should have async:true, got {pre_tool_use_hooks}",
         failures,
     )
+    # UserPromptSubmit must stay async: a sync hook blocks prompt submission on
+    # a full cmux CLI process launch (visible Enter lag), and its output is
+    # never a prompt decision.
+    user_prompt_submit_hooks = hooks.get("UserPromptSubmit", [{}])[0].get("hooks", [{}])
+    expect(
+        any(
+            h.get("command") == '"${CMUX_CLAUDE_HOOK_CMUX_BIN:-cmux}" hooks claude prompt-submit'
+            and h.get("async") is True
+            for h in user_prompt_submit_hooks
+        ),
+        f"UserPromptSubmit hook should have async:true, got {user_prompt_submit_hooks}",
+        failures,
+    )
     permission_request_hooks = hooks.get("PermissionRequest", [{}])[0].get("hooks", [{}])
     expect(
         any(h.get("command") == '"${CMUX_CLAUDE_HOOK_CMUX_BIN:-cmux}" hooks feed --source claude' for h in permission_request_hooks),
